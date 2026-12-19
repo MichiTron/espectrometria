@@ -1,8 +1,6 @@
 # espectrometria
 
-Herramienta de línea de comandos en Python que descarga imágenes públicas de la Tierra y extrae información sobre su composición. Usa dos fuentes que se complementan: las fotos del disco completo del planeta que toma la cámara EPIC del satélite DSCOVR, y la reflectancia real en 11 bandas del satélite Sentinel-2. Ninguna requiere clave de API ni cuenta.
-
-Para recorrer el código función por función, con la ciencia que hay detrás, lee [docs/TOUR.md](docs/TOUR.md).
+Herramienta en Python, con terminal e interfaz web, que descarga imágenes públicas de la Tierra y extrae información sobre su composición. Usa dos fuentes que se complementan: las fotos del disco completo del planeta que toma la cámara EPIC del satélite DSCOVR, y la reflectancia real en 11 bandas del satélite Sentinel-2. Ninguna requiere clave de API ni cuenta.
 
 ![Hoja de contacto EPIC: la Tierra a distintas horas del día](docs/img/epic_hoja.png)
 
@@ -99,7 +97,7 @@ Salidas: `<zona>_espectros.png` (o `bbox_espectros.png`) y `<zona>.csv` con refl
 
 ![Firma espectral del Amazonas por fecha, e índices en el tiempo](docs/img/amazonas_espectros.png)
 
-La primera ejecución descarga los datos y tarda; EPIC deja las imágenes en `datos/epic/` y las siguientes ejecuciones las reutilizan. Sentinel-2 no se guarda en caché: cada ejecución vuelve a leer los recortes por HTTP (es poco volumen, ver el [tour](docs/TOUR.md)).
+La primera ejecución descarga los datos y tarda; EPIC deja las imágenes en `datos/epic/` y las siguientes ejecuciones las reutilizan. Sentinel-2 no se guarda en caché: cada ejecución vuelve a leer los recortes por HTTP (solo baja el recorte de la zona, poco volumen).
 
 ## Qué significa cada índice
 
@@ -144,7 +142,6 @@ espectrometria/
 │   └── viz.py                # gráficas (matplotlib)
 ├── tests/                    # pytest offline (datos sintéticos)
 ├── docs/
-│   ├── TOUR.md               # recorrido guiado por el código
 │   └── img/                  # imágenes del README
 ├── datos/                    # caché de descargas (se genera)
 └── salidas/                  # PNG y CSV (se genera)
