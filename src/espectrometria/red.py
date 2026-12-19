@@ -20,8 +20,8 @@ def get(url, timeout=60):
     return _pedir("GET", url, timeout).content
 
 
-def get_json(url, timeout=60):
-    return _pedir("GET", url, timeout).json()
+def get_json(url, timeout=60, params=None):
+    return _pedir("GET", url, timeout, params=params).json()
 
 
 def post_json(url, cuerpo, timeout=60):

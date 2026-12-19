@@ -31,5 +31,7 @@ def descargar(toma, carpeta, fmt="jpg"):
     if not destino.exists():
         destino.parent.mkdir(parents=True, exist_ok=True)
         url = f"{BASE}/archive/natural/{d[:4]}/{d[4:6]}/{d[6:8]}/{fmt}/{toma['image']}.{fmt}"
-        destino.write_bytes(red.get(url, timeout=120))
+        parcial = destino.with_suffix(".part")  # escribir y renombrar: un corte no deja un JPG truncado en la caché
+        parcial.write_bytes(red.get(url, timeout=120))
+        parcial.replace(destino)
     return destino

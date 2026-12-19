@@ -8,49 +8,65 @@
   body { font-family: sans-serif; max-width: 960px; margin: 20px auto; padding: 0 12px; }
   fieldset { margin-bottom: 12px; }
   label { margin-right: 10px; }
+  input[type=number] { width: 6em; }
   img { max-width: 100%; }
   table { border-collapse: collapse; }
   th, td { border: 1px solid #ccc; padding: 3px 8px; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
   .error { color: #b00; }
+  .nota { color: #555; font-size: 90%; }
 </style>
 </head>
 <body>
 <h1>Espectrometría</h1>
 
-<form action="/epic">
+<form action="/epic" id="f-epic">
   <fieldset>
     <legend>EPIC (disco completo, RGB)</legend>
-    <label>Desde <input type="date" name="desde"></label>
-    <label>Hasta <input type="date" name="hasta"></label>
-    <label>Días <input type="number" name="dias" value="3" min="1" max="15" size="3"></label>
-    <label>Tomas por día <input type="number" name="por_dia" value="6" min="1" max="13" size="3"></label>
+    <label>Desde <input type="date" name="desde" id="e-desde" max="{{ hoy }}" value="{{ a.get('desde', '') if request.path == '/epic' else '' }}"></label>
+    <label>Hasta <input type="date" name="hasta" id="e-hasta" max="{{ hoy }}" value="{{ a.get('hasta', '') if request.path == '/epic' else '' }}"></label>
+    <label>Días <input type="number" name="dias" id="e-dias" min="1" max="{{ dias_max }}" value="{{ a.get('dias', 3) if request.path == '/epic' else 3 }}"></label>
+    <label>Tomas por día <input type="number" name="por_dia" min="1" max="13" value="{{ a.get('por_dia', 6) if request.path == '/epic' else 6 }}"></label>
     <button>Ver</button>
+    <div class="nota" id="e-nota"></div>
   </fieldset>
 </form>
 
-<form action="/sentinel">
+<form action="/sentinel" id="f-zona">
+  {% set z = a if request.path in ('/sentinel', '/atmosfera') else {} %}
   <fieldset>
-    <legend>Sentinel-2 (espectro real)</legend>
-    <label>Zona <select name="zona">{% for z in zonas %}<option>{{ z }}</option>{% endfor %}</select></label>
-    <label>o bbox <input name="bbox" placeholder="vacío = usar la zona" autocomplete="off"></label><br>
-    <label>Desde <input type="date" name="desde"></label>
-    <label>Hasta <input type="date" name="hasta"></label>
-    <label>Nubes máx. % <input type="number" name="nubes" value="20" min="0" max="100" size="3"></label>
-    <label>Fechas <input type="number" name="n" value="6" min="1" max="12" size="3"></label>
-    <button>Analizar</button>
+    <legend>Zona: Sentinel-2 (espectro real) y atmósfera</legend>
+    <label>Zona <select name="zona" id="z-zona">
+      {% for nombre in zonas %}<option {{ 'selected' if z.get('zona', 'amazonas') == nombre }}>{{ nombre }}</option>{% endfor %}
+      <option value="" {{ 'selected' if z and not z.get('zona') }}>personalizada</option>
+    </select></label>
+    <br>Recuadro en grados (máx. {{ lado_max }}° por lado; la zona lo rellena, puedes editarlo):<br>
+    {% for k, ayuda in [('oeste', 'longitud mínima'), ('sur', 'latitud mínima'), ('este', 'longitud máxima'), ('norte', 'latitud máxima')] %}
+    <label title="{{ ayuda }}">{{ k|capitalize }} <input type="number" step="any" name="{{ k }}" id="z-{{ k }}" value="{{ z.get(k, '') }}" autocomplete="off"></label>
+    {% endfor %}
+    <a id="z-mapa" href="#" target="_blank" rel="noopener">ver en el mapa</a><br>
+    <label>Desde <input type="date" name="desde" max="{{ hoy }}" value="{{ z.get('desde', '') }}"></label>
+    <label>Hasta <input type="date" name="hasta" max="{{ hoy }}" value="{{ z.get('hasta', '') }}"></label>
+    <label>Nubes máx. % <input type="number" name="nubes" min="0" max="100" value="{{ z.get('nubes', 20) }}"></label>
+    <label>Fechas <input type="number" name="n" min="1" max="12" value="{{ z.get('n', 6) }}"></label>
+    <br>
+    <button>Analizar espectro</button>
+    <button formaction="/atmosfera">Ver atmósfera (CO₂ y otros gases)</button>
+    <div class="nota">Espectro: sin fechas, último año. Atmósfera: sin fechas, últimos 30 días (máx. 92); usa el centro del recuadro.</div>
   </fieldset>
 </form>
 <p id="estado">La primera consulta descarga datos y puede tardar hasta un minuto.</p>
-<script>
-  document.querySelectorAll("form").forEach(f => f.onsubmit = () => {
-    document.querySelectorAll("button").forEach(b => b.disabled = true);
-    document.getElementById("estado").textContent = "Descargando y analizando… no cierres la página.";
-  });
-  // al volver con «atrás» el navegador restaura la página con los botones desactivados
-  window.onpageshow = () => document.querySelectorAll("button").forEach(b => b.disabled = false);
-</script>
 
-{% if error %}<p class="error">{{ error }}</p>{% endif %}
+{% if error %}
+<p class="error">{{ error }}</p>
+{% if nubes_sugeridas is not none %}
+<form action="/sentinel">
+  {% for k, v in a.items() if k != 'nubes' %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+  <input type="hidden" name="nubes" value="{{ nubes_sugeridas }}">
+  <button>Usar {{ nubes_sugeridas }} % de nubes y repetir</button>
+</form>
+{% endif %}
+{% endif %}
 
 {% if vista == "epic" %}
 <h2>EPIC: {{ r.desde }} a {{ r.hasta }} ({{ frames|length }} tomas)</h2>
@@ -76,6 +92,8 @@
 
 {% if vista == "sentinel" %}
 <h2>Sentinel-2: {{ r.nombre }}, {{ r.desde }} a {{ r.hasta }}</h2>
+<p class="nota">Recuadro {{ r.bbox|join(", ") }}</p>
+{% for av in r.avisos %}<p class="nota">{{ av }}</p>{% endfor %}
 <img src="/salidas/{{ r.nombre }}_espectros.png?t={{ t }}" alt="Firma espectral e índices">
 <table>
   <tr><th>Fecha</th><th>Válidos</th>{% for k in explica %}<th title="{{ explica[k] }}">{{ k }}</th>{% endfor %}</tr>
@@ -87,5 +105,67 @@
 <ul>{% for k in explica %}<li><b>{{ k }}</b>: {{ explica[k] }}</li>{% endfor %}</ul>
 <p><a href="/salidas/{{ r.nombre }}.csv">CSV</a></p>
 {% endif %}
+
+{% if vista == "atmosfera" %}
+<h2>Atmósfera: {{ r.nombre }} ({{ r.lat }}, {{ r.lon }}), {{ r.desde }} a {{ r.hasta }}</h2>
+<p class="nota">El CO₂ no se puede medir con estas imágenes (hace falta espectrometría de alta resolución en 1,6 y 2,0 µm).
+Los valores locales vienen del modelo CAMS de Copernicus (vía Open-Meteo); los globales, de las mediciones de NOAA.
+El CO₂ local es la concentración junto al suelo: suele superar la media global porque de noche la vegetación respira
+y la capa de aire cercana al suelo lo acumula; las ciudades e incendios también lo suben.</p>
+<table>
+  <tr><th>Componente (modelo CAMS, en la zona)</th><th>Media del periodo</th><th>Unidad</th></tr>
+  {% for v, (nombre, unidad) in locales.items() %}
+  <tr><td>{{ nombre }}</td><td>{{ "%.2f"|format(r.resumen[v]) }}</td><td>{{ unidad }}</td></tr>
+  {% endfor %}
+</table>
+<p>Media global medida (NOAA):
+  {% for g, (mes, valor) in r.ultimo.items() %}{{ g|upper }} {{ "%.1f"|format(valor) }} {{ 'ppm' if g == 'co2' else 'ppb' }} ({{ mes }}){{ ", " if not loop.last }}{% endfor %}</p>
+<img src="/salidas/{{ r.nombre }}_atmosfera.png?t={{ t }}" alt="Series de gases y aerosoles">
+<p><a href="/salidas/{{ r.nombre }}_atmosfera.csv">CSV</a></p>
+{% endif %}
+
+<script>
+  // Envío: desactivar botones y avisar; al volver con «atrás», restaurar.
+  document.querySelectorAll("form").forEach(f => f.addEventListener("submit", () => {
+    setTimeout(() => document.querySelectorAll("button").forEach(b => b.disabled = true));
+    document.getElementById("estado").textContent = "Descargando y analizando… no cierres la página.";
+  }));
+  window.addEventListener("pageshow", () => {
+    document.querySelectorAll("button").forEach(b => b.disabled = false);
+    document.getElementById("estado").textContent = "La primera consulta descarga datos y puede tardar hasta un minuto.";
+  });
+
+  // EPIC: con «desde», los días salen del rango (hasta o, si está vacío, hoy) y solo se pueden bajar.
+  const eD = document.getElementById("e-desde"), eH = document.getElementById("e-hasta"),
+        eN = document.getElementById("e-dias"), nota = document.getElementById("e-nota"), MAXD = {{ dias_max }};
+  const dias = (a, b) => Math.round((new Date(b) - new Date(a)) / 864e5) + 1;
+  function rangoEpic(recalcular) {
+    eH.min = eD.value || "";
+    eD.max = eH.value || "{{ hoy }}";
+    if (!eD.value) { eN.max = MAXD; nota.textContent = ""; return; }
+    const total = dias(eD.value, eH.value || "{{ hoy }}");
+    if (total < 1) { nota.textContent = "«Desde» es posterior a «hasta»."; return; }
+    const tope = Math.min(total, MAXD);
+    eN.max = tope;
+    if (recalcular || +eN.value > tope) eN.value = tope;
+    nota.textContent = (total > MAXD ? `El rango tiene ${total} días; máximo ${MAXD}. ` : "") +
+      `Se analizarán los últimos ${eN.value} días hasta ${eH.value || "la última imagen disponible"}.`;
+  }
+  eD.onchange = eH.onchange = () => rangoEpic(true);
+  eN.oninput = () => rangoEpic(false);
+  rangoEpic(false);
+
+  // Zona -> rellena el recuadro; editarlo a mano la pasa a «personalizada».
+  const ZONAS = {{ zonas|tojson }}, sel = document.getElementById("z-zona"),
+        lados = ["oeste", "sur", "este", "norte"].map(k => document.getElementById("z-" + k)),
+        mapa = document.getElementById("z-mapa");
+  function enlaceMapa() {
+    const [w, s, e, n] = lados.map(c => c.value);
+    mapa.href = `https://www.openstreetmap.org/?minlon=${w}&minlat=${s}&maxlon=${e}&maxlat=${n}&box=yes`;
+  }
+  sel.onchange = () => { if (ZONAS[sel.value]) ZONAS[sel.value].forEach((v, i) => lados[i].value = v); enlaceMapa(); };
+  lados.forEach(c => c.oninput = () => { sel.value = ""; enlaceMapa(); });
+  if (!lados[0].value) sel.onchange(); else enlaceMapa();
+</script>
 </body>
 </html>

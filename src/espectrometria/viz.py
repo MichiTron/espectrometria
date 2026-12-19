@@ -30,8 +30,14 @@ def serie_epic(filas, destino):
     """filas: [(fecha_hora, dict con una fracción por clase)]. Composición del disco en el tiempo."""
     x = [f for f, _ in filas]
     fig, ax = plt.subplots(figsize=(9, 4))
-    ax.stackplot(x, *[[r[c] * 100 for _, r in filas] for c in CLASES],
-                 labels=CLASES, colors=[_COL[c] for c in CLASES])
+    capas = [[r[c] * 100 for _, r in filas] for c in CLASES]
+    if len(x) > 1:
+        ax.stackplot(x, *capas, labels=CLASES, colors=[_COL[c] for c in CLASES])
+    else:  # con una sola toma el área apilada no se dibuja: barra apilada
+        abajo = 0
+        for c, capa in zip(CLASES, capas):
+            ax.bar([x[0].strftime("%Y-%m-%d %H:%M")], capa, bottom=abajo, label=c, color=_COL[c])
+            abajo += capa[0]
     ax.set_ylabel("% del disco visible")
     ax.set_ylim(0, 100)
     ax.legend(loc="upper right", fontsize=8)
@@ -39,6 +45,39 @@ def serie_epic(filas, destino):
     fig.autofmt_xdate()
     fig.tight_layout()
     fig.savefig(destino, dpi=110)
+    plt.close(fig)
+
+
+def atmosfera(diario, globales, titulo, destino):
+    """diario: {fecha: {variable: valor}} (CAMS); globales: {gas: [(“AAAA-MM”, valor)]} (NOAA)."""
+    from datetime import datetime
+
+    from .atmosfera import GLOBALES, LOCALES
+
+    dias = [datetime.fromisoformat(d) for d in diario]
+    fig = plt.figure(figsize=(13, 8), layout="constrained")
+    g = fig.add_gridspec(3, 4)
+
+    def serie_local(ax, v):
+        nombre, unidad = LOCALES[v]
+        ax.plot(dias, [diario[d].get(v, float("nan")) for d in diario], marker=".", color="#b03a2e" if v == "carbon_dioxide" else "#2c5d8a")
+        ax.set_title(f"{nombre} ({unidad})" if unidad else nombre, fontsize=9)
+        ax.tick_params(axis="x", labelsize=7, rotation=30)
+
+    def serie_global(ax, gas):
+        s = globales[gas]
+        ax.plot([datetime(int(f[:4]), int(f[5:]), 15) for f, _ in s], [x for _, x in s], color="#333")
+        ax.set_title(f"{gas.upper()} global, NOAA ({GLOBALES[gas]})", fontsize=9)
+        ax.tick_params(axis="x", labelsize=7)
+
+    serie_local(fig.add_subplot(g[0, :2]), "carbon_dioxide")
+    serie_global(fig.add_subplot(g[0, 2:]), "co2")
+    otras = [v for v in LOCALES if v != "carbon_dioxide"]
+    for i, v in enumerate(otras):
+        serie_local(fig.add_subplot(g[1 + i // 4, i % 4]), v)
+    serie_global(fig.add_subplot(g[2, 3]), "ch4")
+    fig.suptitle(f"{titulo}: atmósfera (local = modelo CAMS; global = mediciones NOAA)")
+    fig.savefig(destino, dpi=100)
     plt.close(fig)
 
 

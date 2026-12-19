@@ -21,6 +21,8 @@ def clasificar_epic(ruta):
     veg = resto & ~mar & (g > r) & (g >= b)
     suelo = resto & ~mar & ~veg
     n = disco.sum()
+    if n == 0:
+        raise ValueError(f"La imagen {ruta} no tiene disco terrestre (¿negra o dañada?).")
     res = {c: float(m.sum() / n) for c, m in zip(CLASES, (nube, mar, veg, suelo))}
     res["rgb_medio"] = tuple(float(a[disco][:, i].mean()) for i in range(3))
     return res

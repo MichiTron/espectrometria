@@ -50,7 +50,12 @@ uv sync
 uv run espectrometria web
 ```
 
-Abre http://127.0.0.1:5000 (`--puerto` para cambiarlo). La página tiene un formulario para EPIC y otro para Sentinel-2. En EPIC, un deslizador recorre las tomas: la Tierra gira y la composición de cada foto se actualiza. En Sentinel-2 se ven la gráfica de firmas espectrales y la tabla de índices. La web y la terminal usan el mismo código (`flujo.py`), así que dan los mismos resultados y escriben en las mismas carpetas.
+Abre http://127.0.0.1:5000 (`--puerto` para cambiarlo). La web y la terminal usan el mismo código (`flujo.py`), así que dan los mismos resultados y escriben en las mismas carpetas.
+
+- **EPIC.** Un deslizador recorre las tomas: la Tierra gira y la composición de cada foto se actualiza. Al poner «desde» (y «hasta»), los días se calculan solos a partir del rango; puedes bajarlos (se analizan los últimos N días del rango) pero no subirlos. Máximo 15 días.
+- **Zona.** Elegir una zona rellena el recuadro (oeste = longitud mínima, sur = latitud mínima, este = longitud máxima, norte = latitud máxima). Puedes editar los cuatro números para analizar cualquier lugar; la zona pasa a «personalizada». «ver en el mapa» abre el recuadro en OpenStreetMap. Máximo 0,5° por lado, porque tiene que caber en una sola escena de Sentinel-2.
+- **Analizar espectro.** Gráfica de firmas espectrales y tabla de índices. Si no hay escenas con el máximo de nubes pedido, la página dice cuál es la menos nublada del periodo y ofrece un botón para repetir con ese valor.
+- **Ver atmósfera.** CO₂ y otros gases en el centro del recuadro, más la media global (ver abajo).
 
 ### Terminal
 
@@ -70,8 +75,8 @@ uv run espectrometria epic --dias 3 --por-dia 4
 | Opción | Por defecto | Significado |
 |---|---|---|
 | `--hasta AAAA-MM-DD` | último día disponible | Fin del rango |
-| `--desde AAAA-MM-DD` | `hasta` menos `dias-1` días | Inicio del rango |
-| `--dias N` | 3 | Días hacia atrás desde `--hasta` (se ignora si das `--desde`) |
+| `--desde AAAA-MM-DD` | `hasta` menos 2 días | Inicio del rango |
+| `--dias N` | 3 sin `--desde`; con `--desde`, todo el rango | Analiza solo los últimos N días hasta `--hasta` (nunca amplía el rango) |
 | `--por-dia N` | 4 | Tomas por día, repartidas uniformemente (cada una con un ángulo distinto) |
 
 Salidas en `salidas/`: `epic_hoja.png` (cuadrícula de imágenes con fecha y coordenadas del centro), `epic_serie.png` (composición del disco en el tiempo) y `epic.csv`.
@@ -87,15 +92,29 @@ uv run espectrometria sentinel --bbox -69.2,-24.1,-69.1,-24.0 --nubes 10
 | Opción | Por defecto | Significado |
 |---|---|---|
 | `--zona` | (obligatoria, o `--bbox`) | `amazonas`, `sahara`, `atacama` o `uyuni` |
-| `--bbox O,S,E,N` | (alternativa a `--zona`) | Recuadro en grados, oeste,sur,este,norte |
+| `--bbox O,S,E,N` | (alternativa a `--zona`) | Recuadro en grados, oeste,sur,este,norte; máximo 0,5° por lado |
 | `--hasta` | hoy | Fin del rango |
 | `--desde` | `hasta` menos 365 días | Inicio del rango |
 | `--nubes` | 20 | Nubosidad máxima de la escena, en % |
 | `--n` | 6 | Número de fechas a comparar, repartidas en el tiempo |
 
-Salidas: `<zona>_espectros.png` (o `bbox_espectros.png`) y `<zona>.csv` con reflectancia por banda, fracción de píxeles válidos e índices por fecha.
+Salidas: `<zona>_espectros.png` (o `bbox_espectros.png`) y `<zona>.csv` con reflectancia por banda, fracción de píxeles válidos e índices por fecha. Las escenas con menos del 5 % de píxeles sin nubes ni sombras se descartan con un aviso. Si ninguna escena cumple `--nubes`, el error dice la nubosidad de la menos nublada y sugiere el valor.
 
 ![Firma espectral del Amazonas por fecha, e índices en el tiempo](docs/img/amazonas_espectros.png)
+
+### Atmósfera: CO₂ y otros gases
+
+```bash
+uv run espectrometria atmosfera --zona amazonas
+uv run espectrometria atmosfera --bbox -74.15,4.55,-74.0,4.75 --desde 2026-10-01 --hasta 2026-12-01
+```
+
+El CO₂ no se puede sacar de las imágenes: hace falta espectrometría de alta resolución en 1,6 y 2,0 µm (satélites como OCO-2), que ni EPIC ni Sentinel-2 tienen. Por eso este comando usa otras dos fuentes públicas sin clave:
+
+- **Local, en el centro del recuadro:** modelo CAMS de Copernicus vía [Open-Meteo](https://open-meteo.com/en/docs/air-quality-api). Medias diarias de CO₂, metano, monóxido de carbono, dióxido de nitrógeno, ozono, dióxido de azufre, aerosoles y polvo. Es una estimación de modelo, no una medición. El CO₂ es el de junto al suelo: suele superar la media global porque de noche la vegetación respira y el aire cercano al suelo lo acumula.
+- **Global:** medias mensuales medidas por [NOAA GML](https://gml.noaa.gov/ccgg/trends/) para CO₂, CH₄ y N₂O desde 2015.
+
+Por defecto, los últimos 30 días; máximo 92. Salidas: `<zona>_atmosfera.png` y `<zona>_atmosfera.csv`.
 
 La primera ejecución descarga los datos y tarda; EPIC deja las imágenes en `datos/epic/` y las siguientes ejecuciones las reutilizan. Sentinel-2 no se guarda en caché: cada ejecución vuelve a leer los recortes por HTTP (solo baja el recorte de la zona, poco volumen).
 
@@ -131,11 +150,12 @@ espectrometria/
 ├── uv.lock
 ├── src/espectrometria/
 │   ├── __init__.py           # expone main()
-│   ├── cli.py                # argparse: subcomandos epic, sentinel y web
+│   ├── cli.py                # argparse: subcomandos epic, sentinel, atmosfera y web
 │   ├── flujo.py              # descarga → análisis → gráficas → CSV (lo usan cli y web)
 │   ├── web.py                # app Flask
 │   ├── templates/index.html  # página única de la web
 │   ├── red.py                # HTTP con requests (sesión compartida y reintentos)
+│   ├── atmosfera.py          # CO₂ y gases: NOAA (global) y CAMS vía Open-Meteo (local)
 │   ├── epic.py               # cliente EPIC: fechas, metadatos, descarga
 │   ├── analisis.py           # clasificación por color de imágenes EPIC
 │   ├── sentinel.py           # STAC, lectura de COG, espectro, índices
@@ -154,13 +174,15 @@ espectrometria/
 - **Resolución degradada.** Todas las bandas se remuestrean a una cuadrícula de 128×128 píxeles sobre el recuadro, unos 80 m por píxel. Es suficiente para medias de zona, no para detalle fino.
 - **La nubosidad se filtra por escena, no por recuadro.** `--nubes` mira la escena entera de ~100 km; dentro del recuadro, la máscara SCL descarta los píxeles con nubes o sombras. Si quedan pocos píxeles válidos, la media es poco fiable: mira la columna `validos` del CSV.
 - **Los índices se calculan sobre el espectro medio**, no píxel a píxel y luego promediados.
-- **Búsqueda STAC sin paginar**: pide hasta 200 escenas. Rangos de años en zonas con muchas pasadas pueden quedarse cortos.
-- **Tests offline** (`uv run pytest -q`, 14 tests en `tests/`): cubren clasificación, muestreo, caché, búsqueda STAC, índices, lectura de GeoTIFF, offset BOA y los errores de la web, con datos sintéticos. No cubren `viz.py` ni `cli.py`.
+- **Búsqueda STAC paginada hasta 2000 escenas** (10 páginas de 200). Suficiente para varios años sobre una zona.
+- **El recuadro tiene que caber en una escena.** Si cae en el borde entre dos, no hay escena que lo cubra entero: muévelo o hazlo más pequeño.
+- **La web procesa un análisis a la vez** (las gráficas y los archivos de `salidas/` se comparten); una segunda consulta espera a que termine la primera.
+- **Tests offline** (`uv run pytest -q`, 35 tests en `tests/`): cubren clasificación, muestreo, caché, búsqueda STAC (paginación, nubes, cobertura), rango de días, recuadro, índices, atmósfera, lectura de GeoTIFF, offset BOA y los errores de la web, sin red. No cubren las gráficas ni la CLI.
 - **No es una herramienta de medición científica validada.** No se ha comparado contra datos de campo.
 
 ## Siguientes pasos
 
 - Usar el producto EPIC L1B (10 bandas, 317-780 nm) con una cuenta Earthdata. Permitiría un análisis espectral real del disco completo (ozono, aerosoles, vegetación) en vez de la heurística RGB.
-- Paginar la búsqueda STAC y guardar en caché los recortes de Sentinel-2.
+- Guardar en caché los recortes de Sentinel-2.
 - Calcular índices por píxel y generar mapas, no solo medias de zona.
 - Más zonas predefinidas y lectura de recuadros desde un archivo.
