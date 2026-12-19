@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Composición de la Tierra con datos públicos: EPIC (DSCOVR) y espectro de Sentinel-2"
 readme = "README.md"
 authors = [
-    { name = "Wll", email = "williamrueda0107@gmail.com" }
+    { name = "Wll" }
 ]
 requires-python = ">=3.14"
 dependencies = [
