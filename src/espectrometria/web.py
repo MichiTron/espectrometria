@@ -25,7 +25,10 @@ def _fecha(v):
 
 
 def _bbox(texto):
-    w, s, e, n = (float(x) for x in texto.split(","))
+    try:
+        w, s, e, n = (float(x) for x in texto.split(","))
+    except ValueError:
+        raise ValueError(f"bbox «{texto}» no válido: escribe 4 números, p. ej. -74.1,4.6,-74.0,4.7, o déjalo vacío para usar la zona.")
     if not (-180 <= w < e <= 180 and -90 <= s < n <= 90):
         raise ValueError("bbox inválido: usa oeste,sur,este,norte en grados con oeste<este y sur<norte.")
     return w, s, e, n
@@ -51,7 +54,10 @@ def crear_app(datos="datos", salida="salidas"):
     @app.get("/epic")
     def ver_epic():
         try:
-            r = flujo.epic(_fecha(request.args.get("desde")), _fecha(request.args.get("hasta")),
+            desde, hasta = _fecha(request.args.get("desde")), _fecha(request.args.get("hasta"))
+            if desde and (date.fromisoformat(hasta or date.today().isoformat()) - date.fromisoformat(desde)).days > 15:
+                raise ValueError("Rango EPIC máximo: 15 días (cada día son varias imágenes de ~1 MB).")
+            r = flujo.epic(desde, hasta,
                            _entero("dias", 3, 1, 15), _entero("por_dia", 4, 1, 13), datos, salida, mudo)
         except (ValueError, OSError) as e:  # OSError cubre fallos de red
             return pagina(400, vista=None, error=str(e))

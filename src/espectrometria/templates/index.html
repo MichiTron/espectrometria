@@ -32,7 +32,7 @@
   <fieldset>
     <legend>Sentinel-2 (espectro real)</legend>
     <label>Zona <select name="zona">{% for z in zonas %}<option>{{ z }}</option>{% endfor %}</select></label>
-    <label>o bbox <input name="bbox" placeholder="oeste,sur,este,norte"></label><br>
+    <label>o bbox <input name="bbox" placeholder="vacío = usar la zona" autocomplete="off"></label><br>
     <label>Desde <input type="date" name="desde"></label>
     <label>Hasta <input type="date" name="hasta"></label>
     <label>Nubes máx. % <input type="number" name="nubes" value="20" min="0" max="100" size="3"></label>
@@ -40,7 +40,15 @@
     <button>Analizar</button>
   </fieldset>
 </form>
-<p>La primera consulta descarga datos y puede tardar hasta un minuto.</p>
+<p id="estado">La primera consulta descarga datos y puede tardar hasta un minuto.</p>
+<script>
+  document.querySelectorAll("form").forEach(f => f.onsubmit = () => {
+    document.querySelectorAll("button").forEach(b => b.disabled = true);
+    document.getElementById("estado").textContent = "Descargando y analizando… no cierres la página.";
+  });
+  // al volver con «atrás» el navegador restaura la página con los botones desactivados
+  window.onpageshow = () => document.querySelectorAll("button").forEach(b => b.disabled = false);
+</script>
 
 {% if error %}<p class="error">{{ error }}</p>{% endif %}
 
