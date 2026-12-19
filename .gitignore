@@ -2,3 +2,4 @@ datos/
 salidas/
 .venv/
 __pycache__/
+.claude/

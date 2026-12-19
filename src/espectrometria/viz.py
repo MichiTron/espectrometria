@@ -27,7 +27,7 @@ def hoja_epic(filas, destino, columnas=4):
 
 
 def serie_epic(filas, destino):
-    """filas: [(fecha_hora, resultado_clasificar_epic)]. Composición del disco en el tiempo."""
+    """filas: [(fecha_hora, dict con una fracción por clase)]. Composición del disco en el tiempo."""
     x = [f for f, _ in filas]
     fig, ax = plt.subplots(figsize=(9, 4))
     ax.stackplot(x, *[[r[c] * 100 for _, r in filas] for c in CLASES],

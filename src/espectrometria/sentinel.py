@@ -14,7 +14,7 @@ BANDAS = {
     "rededge2": 740, "rededge3": 783, "nir": 842, "nir08": 865,
     "swir16": 1610, "swir22": 2190,
 }
-SCL_VALIDOS = (4, 5, 6, 11)  # vegetación, suelo, agua, nieve/sal (sin nubes ni sombras); los salares salen como 11
+SCL_VALIDOS = (4, 5, 6, 11)  # vegetación, suelo, agua, nieve/sal (sin nubes ni sombras) los salares salen como 11
 
 ZONAS = {  # bbox (oeste, sur, este, norte), ~10 km
     "amazonas": (-60.45, -2.60, -60.35, -2.50),   # selva densa

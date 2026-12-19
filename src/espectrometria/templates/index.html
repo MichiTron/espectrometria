@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Espectrometría</title>
+<style>
+  body { font-family: sans-serif; max-width: 960px; margin: 20px auto; padding: 0 12px; }
+  fieldset { margin-bottom: 12px; }
+  label { margin-right: 10px; }
+  img { max-width: 100%; }
+  table { border-collapse: collapse; }
+  th, td { border: 1px solid #ccc; padding: 3px 8px; text-align: right; }
+  .error { color: #b00; }
+</style>
+</head>
+<body>
+<h1>Espectrometría</h1>
+
+<form action="/epic">
+  <fieldset>
+    <legend>EPIC (disco completo, RGB)</legend>
+    <label>Desde <input type="date" name="desde"></label>
+    <label>Hasta <input type="date" name="hasta"></label>
+    <label>Días <input type="number" name="dias" value="3" min="1" max="15" size="3"></label>
+    <label>Tomas por día <input type="number" name="por_dia" value="6" min="1" max="13" size="3"></label>
+    <button>Ver</button>
+  </fieldset>
+</form>
+
+<form action="/sentinel">
+  <fieldset>
+    <legend>Sentinel-2 (espectro real)</legend>
+    <label>Zona <select name="zona">{% for z in zonas %}<option>{{ z }}</option>{% endfor %}</select></label>
+    <label>o bbox <input name="bbox" placeholder="oeste,sur,este,norte"></label><br>
+    <label>Desde <input type="date" name="desde"></label>
+    <label>Hasta <input type="date" name="hasta"></label>
+    <label>Nubes máx. % <input type="number" name="nubes" value="20" min="0" max="100" size="3"></label>
+    <label>Fechas <input type="number" name="n" value="6" min="1" max="12" size="3"></label>
+    <button>Analizar</button>
+  </fieldset>
+</form>
+<p>La primera consulta descarga datos y puede tardar hasta un minuto.</p>
+
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+{% if vista == "epic" %}
+<h2>EPIC: {{ r.desde }} a {{ r.hasta }} ({{ frames|length }} tomas)</h2>
+<input type="range" id="paso" min="0" max="{{ frames|length - 1 }}" value="0" style="width:100%">
+<p id="cuando"></p>
+<img id="foto" src="{{ frames[0].src }}" alt="Tierra vista por EPIC" width="512">
+<h3>Composición en el tiempo (aproximada por color)</h3>
+<img src="/salidas/epic_serie.png?t={{ t }}" alt="Composición del disco en el tiempo">
+<p><a href="/salidas/epic.csv">CSV</a></p>
+<script>
+  const F = {{ frames|tojson }};
+  const paso = document.getElementById("paso");
+  function mostrar(i) {
+    const f = F[i];
+    document.getElementById("foto").src = f.src;
+    document.getElementById("cuando").textContent = f.fecha + " UTC, centro " + f.lat + "°, " + f.lon + "° — " +
+      Object.entries(f.clases).map(([k, v]) => k + " " + Math.round(v * 100) + "%").join(", ");
+  }
+  paso.oninput = () => mostrar(+paso.value);
+  mostrar(0);
+</script>
+{% endif %}
+
+{% if vista == "sentinel" %}
+<h2>Sentinel-2: {{ r.nombre }}, {{ r.desde }} a {{ r.hasta }}</h2>
+<img src="/salidas/{{ r.nombre }}_espectros.png?t={{ t }}" alt="Firma espectral e índices">
+<table>
+  <tr><th>Fecha</th><th>Válidos</th>{% for k in explica %}<th title="{{ explica[k] }}">{{ k }}</th>{% endfor %}</tr>
+  {% for f in r.filas %}
+  <tr><td>{{ f.fecha }}</td><td>{{ (f.espectro.validos * 100)|round|int }}%</td>
+    {% for k in explica %}<td>{{ "%.3f"|format(f.indices[k]) }}</td>{% endfor %}</tr>
+  {% endfor %}
+</table>
+<ul>{% for k in explica %}<li><b>{{ k }}</b>: {{ explica[k] }}</li>{% endfor %}</ul>
+<p><a href="/salidas/{{ r.nombre }}.csv">CSV</a></p>
+{% endif %}
+</body>
+</html>

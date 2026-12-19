@@ -34,7 +34,7 @@ Consecuencia honesta: el análisis de EPIC en este proyecto **no es espectroscop
 
 ## Instalación
 
-Requisitos: Python 3.14 o superior y [uv](https://docs.astral.sh/uv/). Las dependencias son `numpy`, `pillow`, `matplotlib` y `rasterio` (este último trae GDAL en su rueda binaria).
+Requisitos: Python 3.14 o superior y [uv](https://docs.astral.sh/uv/). Las dependencias son `numpy`, `pillow`, `matplotlib`, `rasterio` (trae GDAL en su rueda binaria) y `flask`.
 
 ```bash
 git clone <url-del-repositorio> espectrometria
@@ -45,6 +45,16 @@ uv sync
 `uv sync` crea `.venv/` e instala el paquete y las dependencias de desarrollo (`pytest`).
 
 ## Uso
+
+### Interfaz web
+
+```
+uv run espectrometria web
+```
+
+Abre http://127.0.0.1:5000 (`--puerto` para cambiarlo). La página tiene un formulario para EPIC y otro para Sentinel-2. En EPIC, un deslizador recorre las tomas: la Tierra gira y la composición de cada foto se actualiza. En Sentinel-2 se ven la gráfica de firmas espectrales y la tabla de índices. La web y la terminal usan el mismo código (`flujo.py`), así que dan los mismos resultados y escriben en las mismas carpetas.
+
+### Terminal
 
 El comando es `espectrometria` (se ejecuta con `uv run`). Opciones globales, antes del subcomando:
 
@@ -123,7 +133,10 @@ espectrometria/
 ├── uv.lock
 ├── src/espectrometria/
 │   ├── __init__.py           # expone main()
-│   ├── cli.py                # argparse y orquestación de los dos comandos
+│   ├── cli.py                # argparse: subcomandos epic, sentinel y web
+│   ├── flujo.py              # descarga → análisis → gráficas → CSV (lo usan cli y web)
+│   ├── web.py                # app Flask
+│   ├── templates/index.html  # página única de la web
 │   ├── red.py                # HTTP mínimo (urllib)
 │   ├── epic.py               # cliente EPIC: fechas, metadatos, descarga
 │   ├── analisis.py           # clasificación por color de imágenes EPIC
@@ -145,7 +158,7 @@ espectrometria/
 - **La nubosidad se filtra por escena, no por recuadro.** `--nubes` mira la escena entera de ~100 km; dentro del recuadro, la máscara SCL descarta los píxeles con nubes o sombras. Si quedan pocos píxeles válidos, la media es poco fiable: mira la columna `validos` del CSV.
 - **Los índices se calculan sobre el espectro medio**, no píxel a píxel y luego promediados.
 - **Búsqueda STAC sin paginar**: pide hasta 200 escenas. Rangos de años en zonas con muchas pasadas pueden quedarse cortos.
-- **Tests offline** (`uv run pytest -q`, 9 tests en `tests/`): cubren clasificación, muestreo, caché, búsqueda STAC, índices, lectura de GeoTIFF y offset BOA con datos sintéticos. No cubren `viz.py` ni `cli.py`.
+- **Tests offline** (`uv run pytest -q`, 14 tests en `tests/`): cubren clasificación, muestreo, caché, búsqueda STAC, índices, lectura de GeoTIFF, offset BOA y los errores de la web, con datos sintéticos. No cubren `viz.py` ni `cli.py`.
 - **No es una herramienta de medición científica validada.** No se ha comparado contra datos de campo.
 
 ## Siguientes pasos
