@@ -34,10 +34,10 @@ Consecuencia honesta: el análisis de EPIC en este proyecto **no es espectroscop
 
 ## Instalación
 
-Requisitos: Python 3.14 o superior y [uv](https://docs.astral.sh/uv/). Las dependencias son `numpy`, `pillow`, `matplotlib`, `rasterio` (trae GDAL en su rueda binaria) y `flask`.
+Requisitos: Python 3.14 o superior y [uv](https://docs.astral.sh/uv/). Las dependencias son `numpy`, `pillow`, `matplotlib`, `rasterio` (trae GDAL en su rueda binaria), `requests` y `flask`.
 
 ```bash
-git clone <url-del-repositorio> espectrometria
+git clone https://github.com/MichiTron/espectrometria.git
 cd espectrometria
 uv sync
 ```
@@ -137,7 +137,7 @@ espectrometria/
 │   ├── flujo.py              # descarga → análisis → gráficas → CSV (lo usan cli y web)
 │   ├── web.py                # app Flask
 │   ├── templates/index.html  # página única de la web
-│   ├── red.py                # HTTP mínimo (urllib)
+│   ├── red.py                # HTTP con requests (sesión compartida y reintentos)
 │   ├── epic.py               # cliente EPIC: fechas, metadatos, descarga
 │   ├── analisis.py           # clasificación por color de imágenes EPIC
 │   ├── sentinel.py           # STAC, lectura de COG, espectro, índices

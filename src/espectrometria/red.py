@@ -1,25 +1,28 @@
-"""HTTP mínimo con la biblioteca estándar."""
-import json
-import urllib.request
+"""HTTP con requests: una sesión compartida con reintentos ante fallos temporales del servidor."""
+import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
-_UA = {"User-Agent": "espectrometria/0.1 (proyecto educativo)"}
+_sesion = requests.Session()
+_sesion.headers["User-Agent"] = "espectrometria/0.1 (proyecto educativo)"
+# 3 reintentos con espera creciente ante 429/5xx; POST incluido porque la búsqueda STAC no modifica nada.
+_sesion.mount("https://", HTTPAdapter(max_retries=Retry(
+    total=3, backoff_factor=1, status_forcelist=(429, 500, 502, 503, 504), allowed_methods=("GET", "POST"))))
 
 
-def _abrir(req, timeout):
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read()
+def _pedir(metodo, url, timeout, **kw):
+    r = _sesion.request(metodo, url, timeout=timeout, **kw)
+    r.raise_for_status()  # requests no falla solo con 4xx/5xx
+    return r
 
 
 def get(url, timeout=60):
-    return _abrir(urllib.request.Request(url, headers=_UA), timeout)
+    return _pedir("GET", url, timeout).content
 
 
 def get_json(url, timeout=60):
-    return json.loads(get(url, timeout))
+    return _pedir("GET", url, timeout).json()
 
 
 def post_json(url, cuerpo, timeout=60):
-    req = urllib.request.Request(
-        url, json.dumps(cuerpo).encode(), {**_UA, "Content-Type": "application/json"}
-    )
-    return json.loads(_abrir(req, timeout))
+    return _pedir("POST", url, timeout, json=cuerpo).json()
